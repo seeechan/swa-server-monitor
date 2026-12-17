@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+<head>
+    <meta charset="UTF-8"/>
+    <meta http-equiv="refresh" content="5"/>
+    <title th:text="${detail.server.name} + ' 상세'">서버 상세</title>
+    <style>
+        body { font-family: sans-serif; margin: 20px; }
+        table { border-collapse: collapse; width: 100%; margin-bottom: 20px; }
+        th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: center; font-size: 13px; }
+        th { background: #f2f2f2; }
+        .FAILURE { color:#fff; background:#c0392b; } .WARNING { color:#000; background:#f39c12; }
+        .NORMAL { color:#fff; background:#27ae60; } .UNAVAILABLE { color:#fff; background:#7f8c8d; }
+        .box { border:1px solid #ccc; padding:10px; margin-bottom:16px; }
+        a.btn, button { padding:6px 12px; margin-right:6px; }
+    </style>
+</head>
+<body>
+<p><a th:href="@{/}">← 목록</a></p>
+<h1 th:text="${detail.server.name}">서버</h1>
+
+<div class="box">
+    <p><b>URL:</b> <span th:text="${detail.server.url}"></span></p>
+    <p><b>활성:</b> <span th:text="${detail.server.active} ? '예' : '아니오(삭제됨)'"></span>
+       · <b>수집 방식:</b> <span th:text="${detail.server.collectMode}"></span>
+       · <b>검사 주기(ms):</b> <span th:text="${detail.server.periodMs}"></span></p>
+    <p><b>서버 상태:</b>
+        <span th:classappend="${detail.status.serverState}" th:text="${detail.status.serverState}"></span>
+        · <b>HTTP 검사 불가:</b> <span th:text="${detail.status.httpUnavailable} ? '예' : '-'"></span>
+        · <b>마지막 유효 검사:</b> <span th:text="${detail.status.lastValidCheckAt}"></span></p>
+    <p>
+        <a class="btn" th:href="@{/servers/{id}/edit(id=${detail.server.id})}">수정</a>
+        <form th:action="@{/servers/{id}/delete(id=${detail.server.id})}" method="post" style="display:inline"
+              onsubmit="return confirm('이 서버를 삭제(비활성)하시겠습니까?');">
+            <button type="submit">삭제</button>
+        </form>
+    </p>
+</div>
+
+<h2>진행 중 장애</h2>
+<table>
+    <tr><th>확정 시각</th><th>원인(추정)</th><th>코드</th></tr>
+    <tr th:each="inc : ${detail.incidents}" th:if="${inc.ongoing()}">
+        <td th:text="${inc.confirmedAt}"></td><td th:text="${inc.cause}"></td><td th:text="${inc.causeCode}"></td>
+    </tr>
+    <tr th:unless="${detail.incidents.?[ongoing()].size() > 0}"><td colspan="3">진행 중 장애 없음</td></tr>
+</table>
+
+<h2>장애 이력</h2>
+<table>
+    <tr><th>확정 시각</th><th>원인(추정)</th><th>코드</th><th>종료 시각</th><th>종료 사유</th></tr>
+    <tr th:each="inc : ${detail.incidents}">
+        <td th:text="${inc.confirmedAt}"></td><td th:text="${inc.cause}"></td><td th:text="${inc.causeCode}"></td>
+        <td th:text="${inc.endedAt}">-</td><td th:text="${inc.endReason}">-</td>
+    </tr>
+    <tr th:if="${detail.incidents.isEmpty()}"><td colspan="5">이력 없음</td></tr>
+</table>
+
+<h2>최근 검사 결과 (최신 50건)</h2>
+<table>
+    <tr><th>수집 시각</th><th>HTTP</th><th>응답/소요(ms)</th><th>실패 원인</th><th>코드</th>
+        <th>CPU</th><th>메모리</th><th>디스크</th></tr>
+    <tr th:each="r : ${detail.recentResults}">
+        <td th:text="${r.collectedAt}"></td>
+        <td th:text="${r.httpResult}"></td>
+        <td th:text="${r.responseTimeMs}"></td>
+        <td th:text="${r.failureCause}">-</td>
+        <td th:text="${r.httpStatusCode}">-</td>
+        <td th:text="${r.readings.get(T(com.t08.monitor.contract.MetricType).CPU)?.value}">-</td>
+        <td th:text="${r.readings.get(T(com.t08.monitor.contract.MetricType).MEMORY)?.value}">-</td>
+        <td th:text="${r.readings.get(T(com.t08.monitor.contract.MetricType).DISK)?.value}">-</td>
+    </tr>
+    <tr th:if="${detail.recentResults.isEmpty()}"><td colspan="8">검사 결과 없음</td></tr>
+</table>
+</body>
+</html>

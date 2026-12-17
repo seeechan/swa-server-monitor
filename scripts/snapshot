@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# scripts/snapshot <이름>
+# src/main 전체를 .snapshots/<이름>/ 에 복사한다(계획서 7장). .snapshots/는 .gitignore.
+# QAS-03·03b 증거(확장 전후 소스 비교)의 기준 스냅샷을 남긴다.
+set -euo pipefail
+
+if [ $# -ne 1 ]; then
+  echo "usage: scripts/snapshot <name>" >&2
+  exit 1
+fi
+
+NAME="$1"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SRC="$ROOT/src/main"
+DEST="$ROOT/.snapshots/$NAME"
+
+if [ ! -d "$SRC" ]; then
+  echo "src/main not found: $SRC" >&2
+  exit 1
+fi
+
+rm -rf "$DEST"
+mkdir -p "$DEST"
+cp -R "$SRC/." "$DEST/"
+echo "snapshot '$NAME' saved: $DEST"

@@ -1,0 +1,8 @@
+spring:
+  jpa:
+    hibernate:
+      ddl-auto: validate
+monitor:
+  scheduler:
+    # 테스트 격리: 앱 시작 시 활성 서버 자동 일정 등록을 끈다. 필요한 테스트는 직접 스케줄한다.
+    schedule-on-startup: false

@@ -1,0 +1,76 @@
+plugins {
+    id 'java'
+    id 'org.springframework.boot' version '3.5.0'
+    id 'io.spring.dependency-management' version '1.1.6'
+}
+
+group = 'com.t08'
+version = '0.0.1-SNAPSHOT'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+repositories {
+    mavenCentral()
+}
+
+ext {
+    testcontainersVersion = '1.20.4'
+    wiremockVersion = '3.9.2'
+    archunitVersion = '1.3.0'
+    awaitilityVersion = '4.2.2'
+}
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-web'
+    implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
+    implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
+    implementation 'org.flywaydb:flyway-core'
+    implementation 'org.flywaydb:flyway-database-postgresql'
+    runtimeOnly 'org.postgresql:postgresql'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-testcontainers'
+    testImplementation "org.testcontainers:junit-jupiter:${testcontainersVersion}"
+    testImplementation "org.testcontainers:postgresql:${testcontainersVersion}"
+    testImplementation "org.wiremock:wiremock-standalone:${wiremockVersion}"
+    testImplementation "org.awaitility:awaitility:${awaitilityVersion}"
+    testImplementation "com.tngtech.archunit:archunit-junit5:${archunitVersion}"
+}
+
+test {
+    useJUnitPlatform()
+    testLogging {
+        events "passed", "skipped", "failed"
+        exceptionFormat "full"
+    }
+    // TEST-05는 실제 10초 주기로 약 1분 걸린다. 넉넉한 타임아웃을 둔다.
+    systemProperty 'junit.jupiter.execution.timeout.default', '5m'
+
+    // Testcontainers가 Docker Desktop(mac)의 소켓을 찾도록 DOCKER_HOST를 전달한다.
+    // 이미 설정돼 있으면 그대로 두고, 없으면 사용자별 Docker Desktop 소켓을 쓴다.
+    def dockerHost = System.getenv('DOCKER_HOST')
+    if (dockerHost == null || dockerHost.isEmpty()) {
+        def home = System.getProperty('user.home')
+        // Docker Desktop(mac)의 CLI 프록시 소켓(~/.docker/run/docker.sock)은 /info에 400을 돌려주므로
+        // 실제 엔진 raw 소켓을 우선 쓴다.
+        def candidates = [
+            "${home}/Library/Containers/com.docker.docker/Data/docker.raw.sock",
+            '/var/run/docker.sock',
+            "${home}/.docker/run/docker.sock",
+        ]
+        for (c in candidates) {
+            if (file(c).exists()) { dockerHost = "unix://${c}"; break }
+        }
+    }
+    if (dockerHost != null) {
+        environment 'DOCKER_HOST', dockerHost
+        environment 'TESTCONTAINERS_RYUK_DISABLED', 'true'
+        // docker-java 기본 API 버전(1.32)이 Docker Desktop 최소(1.44)보다 낮아 400이 난다.
+        // docker-java는 시스템 프로퍼티 api.version을 읽는다.
+        systemProperty 'api.version', '1.44'
+    }
+}

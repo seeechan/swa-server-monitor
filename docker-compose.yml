@@ -1,0 +1,34 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: t08-postgres
+    environment:
+      POSTGRES_DB: monitor
+      POSTGRES_USER: monitor
+      POSTGRES_PASSWORD: monitor
+    ports:
+      - "5432:5432"
+    volumes:
+      - t08-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U monitor -d monitor"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # 확장 2 데모(계획서 6.5): 원격 서버 역할 컨테이너. 대상 서비스 X(9000)와 경량 에이전트(9100)를 함께 실행한다.
+  # `docker compose --profile demo up -d`로 띄운다(기본 up에는 포함되지 않음).
+  agent:
+    build:
+      context: .
+      dockerfile: agent/Dockerfile
+    container_name: t08-agent
+    profiles: ["demo"]
+    environment:
+      AGENT_TOKEN: demo-token
+    ports:
+      - "9000:9000"   # 대상 서비스 X (감시 URL)
+      - "9100:9100"   # 경량 에이전트 (자원 Pull)
+
+volumes:
+  t08-pgdata:

@@ -1,0 +1,17 @@
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+.DS_Store
+*.log
+
+# 소스 스냅샷(7장). 비교 결과(docs/evidence/)만 저장소에 올린다.
+.snapshots/
+
+# IDE
+*.iml
+out/
+
+# Python 데모/에이전트
+__pycache__/
+*.pyc
+.venv/

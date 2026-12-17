@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# scripts/diff-by-partition <이전> <이후>
+# 두 스냅샷의 src/main 소스를 비교해 파티션 패키지별 추가·수정·삭제 파일 수와 목록을
+# 표로 만들고 docs/evidence/<이전>__<이후>.md 에 저장한다(계획서 7장).
+# 보고서의 "곳" = 파티션 패키지 아래 소스 파일(테스트 제외). 스냅샷은 src/main만 담으므로 테스트는 자연히 제외된다.
+# (연관 배열을 쓰지 않아 macOS 기본 bash 3.2에서도 동작한다.)
+set -euo pipefail
+
+if [ $# -ne 2 ]; then
+  echo "usage: scripts/diff-by-partition <before> <after>" >&2
+  exit 1
+fi
+
+BEFORE="$1"
+AFTER="$2"
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+A="$ROOT/.snapshots/$BEFORE"
+B="$ROOT/.snapshots/$AFTER"
+OUT_DIR="$ROOT/docs/evidence"
+OUT="$OUT_DIR/${BEFORE}__${AFTER}.md"
+
+for d in "$A" "$B"; do
+  if [ ! -d "$d" ]; then
+    echo "snapshot not found: $d (먼저 scripts/snapshot 로 떠야 한다)" >&2
+    exit 1
+  fi
+done
+
+mkdir -p "$OUT_DIR"
+
+rel_java() {
+  ( cd "$1/java" 2>/dev/null && find . -name '*.java' | sed 's#^\./##' | sort ) || true
+}
+
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+rel_java "$A" > "$TMP/a.txt"
+rel_java "$B" > "$TMP/b.txt"
+
+comm -13 "$TMP/a.txt" "$TMP/b.txt" > "$TMP/added.txt"
+comm -23 "$TMP/a.txt" "$TMP/b.txt" > "$TMP/deleted.txt"
+comm -12 "$TMP/a.txt" "$TMP/b.txt" > "$TMP/common.txt"
+
+: > "$TMP/modified.txt"
+while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  if ! diff -q "$A/java/$f" "$B/java/$f" >/dev/null 2>&1; then
+    echo "$f" >> "$TMP/modified.txt"
+  fi
+done < "$TMP/common.txt"
+
+# 파티션 패턴(경로 조각). judge/rule은 judge와 분리 집계(복합 규칙 증거).
+part_pattern() {
+  case "$1" in
+    contract) echo "com/t08/monitor/contract/" ;;
+    target)   echo "com/t08/monitor/target/" ;;
+    check)    echo "com/t08/monitor/check/" ;;
+    rule)     echo "com/t08/monitor/judge/rule/" ;;
+    judge)    echo "com/t08/monitor/judge/" ;;
+    incident) echo "com/t08/monitor/incident/" ;;
+    query)    echo "com/t08/monitor/query/" ;;
+    ui)       echo "com/t08/monitor/ui/" ;;
+    analysis) echo "com/t08/monitor/analysis/" ;;
+  esac
+}
+
+count_part() {
+  # $1=목록파일 $2=파티션. grep -c는 0건일 때 종료코드 1이므로 || true로 받는다(숫자 0은 출력됨).
+  local file="$1" part="$2" pat n r
+  pat="$(part_pattern "$part")"
+  n=$(grep -c "$pat" "$file" 2>/dev/null || true)
+  n=${n:-0}
+  if [ "$part" = "judge" ]; then
+    r=$(grep -c "com/t08/monitor/judge/rule/" "$file" 2>/dev/null || true)
+    r=${r:-0}
+    n=$(( n - r ))   # judge 중 rule 제외
+  fi
+  echo "$n"
+}
+
+{
+  echo "# 파티션별 소스 변경 비교: \`$BEFORE\` → \`$AFTER\`"
+  echo
+  echo "생성: \`scripts/diff-by-partition $BEFORE $AFTER\` · 대상: \`src/main\` 아래 \`.java\` (테스트 제외)"
+  echo
+  echo "## 파티션별 변경 파일 수"
+  echo
+  echo "| 파티션 | 추가 | 수정 | 삭제 |"
+  echo "|---|---:|---:|---:|"
+  for p in contract target check judge rule incident query ui analysis; do
+    a=$(count_part "$TMP/added.txt" "$p")
+    m=$(count_part "$TMP/modified.txt" "$p")
+    d=$(count_part "$TMP/deleted.txt" "$p")
+    if [ "$a" -ne 0 ] || [ "$m" -ne 0 ] || [ "$d" -ne 0 ]; then
+      echo "| $p | $a | $m | $d |"
+    fi
+  done
+  echo
+  echo "> judge(상태 판정)와 incident(장애 이력)의 수정·추가가 0이면 QAS-03/03b의 \"판정·이력 수정 0곳\"이 증명된다."
+  echo "> judge/rule 은 복합 규칙 증거를 위해 judge와 분리해 셌다(rule 행)."
+  echo
+  echo "## 추가된 파일"
+  echo
+  if [ -s "$TMP/added.txt" ]; then sed 's/^/- `/; s/$/`/' "$TMP/added.txt"; else echo "- (없음)"; fi
+  echo
+  echo "## 수정된 파일"
+  echo
+  if [ -s "$TMP/modified.txt" ]; then sed 's/^/- `/; s/$/`/' "$TMP/modified.txt"; else echo "- (없음)"; fi
+  echo
+  echo "## 삭제된 파일"
+  echo
+  if [ -s "$TMP/deleted.txt" ]; then sed 's/^/- `/; s/$/`/' "$TMP/deleted.txt"; else echo "- (없음)"; fi
+  echo
+  echo "## 파일 단위 diff"
+  echo
+  echo '```diff'
+  while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    diff -u "$A/java/$f" "$B/java/$f" || true
+  done < "$TMP/modified.txt"
+  while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    diff -u /dev/null "$B/java/$f" || true
+  done < "$TMP/added.txt"
+  echo '```'
+} > "$OUT"
+
+echo "evidence written: $OUT"

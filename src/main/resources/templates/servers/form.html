@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ko">
+<head>
+    <meta charset="UTF-8"/>
+    <title>서버 등록/수정</title>
+    <style>
+        body { font-family: sans-serif; margin: 20px; max-width: 640px; }
+        label { display:block; margin-top:10px; font-size:14px; }
+        input, select { width: 100%; padding: 6px; box-sizing: border-box; }
+        .errors { color:#c0392b; border:1px solid #c0392b; padding:10px; margin-bottom:12px; }
+        .hint { color:#666; font-size:12px; }
+        button { margin-top:16px; padding:8px 16px; }
+    </style>
+</head>
+<body>
+<p><a th:href="@{/}">← 목록</a></p>
+<h1 th:text="${mode == 'edit'} ? '서버 수정' : '서버 등록'">서버 등록</h1>
+
+<div class="errors" th:if="${errors}">
+    <ul><li th:each="e : ${errors}" th:text="${e}"></li></ul>
+</div>
+
+<form th:action="${mode == 'edit'} ? @{/servers/{id}(id=${serverId})} : @{/servers}" method="post" th:object="${form}">
+    <label>이름 <input type="text" th:field="*{name}" th:readonly="${mode == 'edit'}"/></label>
+    <label>HTTP 검사 URL <input type="text" th:field="*{url}" th:readonly="${mode == 'edit'}"/></label>
+    <p class="hint" th:if="${mode == 'edit'}">수정에서는 설정값만 바꿀 수 있습니다. 빈 칸은 기존 값을 유지합니다.</p>
+
+    <label>검사 주기(ms) <input type="number" th:field="*{periodMs}" placeholder="기본 10000"/></label>
+    <label>HTTP 제한시간(ms) <input type="number" th:field="*{httpTimeoutMs}" placeholder="기본 3000 (검사 주기보다 짧게)"/></label>
+    <label>장애 확정 횟수 <input type="number" th:field="*{failThreshold}" placeholder="기본 3"/></label>
+    <label>복구 횟수 <input type="number" th:field="*{recoverThreshold}" placeholder="기본 2"/></label>
+
+    <label>CPU 임계값(%) <input type="number" step="0.1" th:field="*{cpuThreshold}" placeholder="기본 90"/></label>
+    <label>메모리 임계값(%) <input type="number" step="0.1" th:field="*{memoryThreshold}" placeholder="기본 90"/></label>
+    <label>디스크 임계값(%) <input type="number" step="0.1" th:field="*{diskThreshold}" placeholder="기본 90"/></label>
+    <label>응답 시간 임계값(ms) <input type="number" step="1" th:field="*{responseTimeThreshold}" placeholder="기본 2000"/></label>
+
+    <label>자원 수집 방식
+        <select th:field="*{collectMode}">
+            <option th:value="${null}">기본값(수집 안 함)</option>
+            <option th:each="m : ${collectModes}" th:value="${m}" th:text="${m}"></option>
+        </select>
+    </label>
+    <label>디스크 수집 경로 <input type="text" th:field="*{diskPath}" placeholder="기본 /"/></label>
+
+    <fieldset style="margin-top:14px;">
+        <legend>원격 에이전트 (자원 수집 방식 = REMOTE_AGENT일 때만)</legend>
+        <label>에이전트 URL <input type="text" th:field="*{agentUrl}" placeholder="http://host:9100"/></label>
+        <label>에이전트 토큰 <input type="password" th:field="*{agentToken}" placeholder="X-Agent-Token"/></label>
+        <label>에이전트 제한시간(ms) <input type="number" th:field="*{agentTimeoutMs}" placeholder="기본 2000 (HTTP 제한+에이전트 제한 < 검사 주기)"/></label>
+    </fieldset>
+
+    <button type="submit" th:text="${mode == 'edit'} ? '수정' : '등록'">등록</button>
+</form>
+</body>
+</html>

@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: swa-t08-monitor
+  datasource:
+    url: jdbc:postgresql://localhost:5432/monitor
+    username: monitor
+    password: monitor
+    hikari:
+      # 확정 결정(계획서 2장): 스레드 풀 8 + 화면·삭제 여유 → 커넥션 풀 10
+      maximum-pool-size: 10
+      # 저장소 지연 전파 억제(리스크 표): 커넥션 획득 대기 상한
+      connection-timeout: 2000
+      # 비관적 잠금 대기 상한 2초(확정 결정). 커넥션마다 Postgres lock_timeout 설정.
+      connection-init-sql: SET lock_timeout = '2000'
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        # 비관적 잠금 대기 상한 2초(확정 결정)
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  thymeleaf:
+    cache: false
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false  # Instant을 ISO-8601 문자열로
+
+server:
+  port: 8080
+
+logging:
+  level:
+    com.t08.monitor: INFO
